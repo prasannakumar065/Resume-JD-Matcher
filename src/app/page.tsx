@@ -12,13 +12,16 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ResultsSkeleton } from '@/components/resume-analyzer/results-skeleton';
 import { ResultsDisplay } from '@/components/resume-analyzer/results-display';
 import { Logo } from '@/components/logo';
+import { PdfUploadForm } from '@/components/resume-analyzer/pdf-upload-form';
 
 export default function Home() {
   const [resumeText, setResumeText] = useState('');
   const [jobDescriptionText, setJobDescriptionText] = useState('');
   const [analysis, setAnalysis] = useState<AnalyzeResumeJobMatchOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isParsingPdf, setIsParsingPdf] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState('paste-resume');
   const { toast } = useToast();
 
   const handleAnalyze = async () => {
@@ -55,8 +58,13 @@ export default function Home() {
     setError(null);
     handleAnalyze();
   };
+
+  const handlePdfTextExtracted = (text: string) => {
+    setResumeText(text);
+    setActiveTab('paste-resume');
+  };
   
-  const canAnalyze = !isLoading && resumeText.trim().length > 0 && jobDescriptionText.trim().length > 0;
+  const canAnalyze = !isLoading && !isParsingPdf && resumeText.trim().length > 0 && jobDescriptionText.trim().length > 0;
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -78,10 +86,10 @@ export default function Home() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-            <Tabs defaultValue="paste-resume" className="w-full">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="paste-resume"><FileText className="mr-2 h-4 w-4" />Paste Resume</TabsTrigger>
-                <TabsTrigger value="upload-resume" disabled><UploadCloud className="mr-2 h-4 w-4" />Upload PDF</TabsTrigger>
+                <TabsTrigger value="paste-resume" disabled={isParsingPdf}><FileText className="mr-2 h-4 w-4" />Paste Resume</TabsTrigger>
+                <TabsTrigger value="upload-resume" disabled={isParsingPdf}><UploadCloud className="mr-2 h-4 w-4" />Upload PDF</TabsTrigger>
               </TabsList>
               <TabsContent value="paste-resume">
                 <Card>
@@ -90,10 +98,20 @@ export default function Home() {
                         id="resume"
                         value={resumeText}
                         onChange={(e) => setResumeText(e.target.value)}
-                        placeholder="Paste the full text of your resume here..."
+                        placeholder="Paste the full text of your resume here, or upload a PDF."
                         className="h-72 w-full text-sm font-code bg-input border-0 focus-visible:ring-primary"
-                        disabled={isLoading}
+                        disabled={isLoading || isParsingPdf}
                       />
+                  </CardContent>
+                </Card>
+              </TabsContent>
+              <TabsContent value="upload-resume">
+                <Card>
+                  <CardContent className="h-[304px] p-1">
+                    <PdfUploadForm
+                      onTextExtracted={handlePdfTextExtracted}
+                      onProcessing={setIsParsingPdf}
+                    />
                   </CardContent>
                 </Card>
               </TabsContent>
@@ -109,7 +127,7 @@ export default function Home() {
                     onChange={(e) => setJobDescriptionText(e.target.value)}
                     placeholder="Paste the full text of the job description here..."
                     className="h-72 w-full text-sm font-code bg-input border-0 focus-visible:ring-primary"
-                    disabled={isLoading}
+                    disabled={isLoading || isParsingPdf}
                   />
                 </CardContent>
               </Card>
@@ -127,6 +145,11 @@ export default function Home() {
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                   Analyzing...
+                </>
+              ) : isParsingPdf ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Processing PDF...
                 </>
               ) : (
                 <>
