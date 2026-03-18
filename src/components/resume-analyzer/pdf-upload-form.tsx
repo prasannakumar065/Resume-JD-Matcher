@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, FileUp } from 'lucide-react';
 import * as pdfjs from 'pdfjs-dist';
+import mammoth from 'mammoth';
 
 // Set worker source
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
@@ -22,15 +23,25 @@ export function PdfUploadForm({ onTextExtracted, onProcessing }: PdfUploadFormPr
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = event.target.files?.[0];
-    if (selectedFile && selectedFile.type === 'application/pdf') {
-      setFile(selectedFile);
-    } else {
-      setFile(null);
-      toast({
-        title: 'Invalid File',
-        description: 'Please select a valid PDF file.',
-        variant: 'destructive',
-      });
+    if (selectedFile) {
+        const fileType = selectedFile.type;
+        const fileName = selectedFile.name.toLowerCase();
+      if (
+        fileType === 'application/pdf' ||
+        fileType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+        fileType === 'application/msword' ||
+        fileName.endsWith('.docx') ||
+        fileName.endsWith('.doc')
+      ) {
+        setFile(selectedFile);
+      } else {
+        setFile(null);
+        toast({
+          title: 'Invalid File',
+          description: 'Please select a valid PDF or Word document.',
+          variant: 'destructive',
+        });
+      }
     }
   };
 
@@ -38,7 +49,7 @@ export function PdfUploadForm({ onTextExtracted, onProcessing }: PdfUploadFormPr
     if (!file) {
       toast({
         title: 'No File Selected',
-        description: 'Please select a PDF file to parse.',
+        description: 'Please select a PDF or Word file to parse.',
         variant: 'destructive',
       });
       return;
@@ -49,27 +60,40 @@ export function PdfUploadForm({ onTextExtracted, onProcessing }: PdfUploadFormPr
 
     try {
       const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjs.getDocument(arrayBuffer).promise;
-      const numPages = pdf.numPages;
       let fullText = '';
+      const fileType = file.type;
+      const fileName = file.name.toLowerCase();
 
-      for (let i = 1; i <= numPages; i++) {
-        const page = await pdf.getPage(i);
-        const textContent = await page.getTextContent();
-        const pageText = textContent.items.map(item => ('str' in item ? item.str : '')).join(' ');
-        fullText += pageText + '\n';
+      if (fileType === 'application/pdf' || fileName.endsWith('.pdf')) {
+        const pdf = await pdfjs.getDocument(arrayBuffer).promise;
+        const numPages = pdf.numPages;
+
+        for (let i = 1; i <= numPages; i++) {
+          const page = await pdf.getPage(i);
+          const textContent = await page.getTextContent();
+          const pageText = textContent.items.map(item => ('str' in item ? item.str : '')).join(' ');
+          fullText += pageText + '\n';
+        }
+      } else if (
+        fileType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
+        fileType === 'application/msword' ||
+        fileName.endsWith('.docx') ||
+        fileName.endsWith('.doc')
+      ) {
+        const result = await mammoth.extractRawText({ arrayBuffer });
+        fullText = result.value;
       }
       
       onTextExtracted(fullText);
       toast({
         title: 'Success',
-        description: 'Resume content extracted from PDF.',
+        description: 'Resume content extracted from file.',
       });
     } catch (error) {
-      console.error('Error parsing PDF:', error);
+      console.error('Error parsing file:', error);
       toast({
         title: 'Parsing Failed',
-        description: 'Could not extract text from the PDF. Please try pasting the text manually.',
+        description: 'Could not extract text from the file. Please try pasting the text manually.',
         variant: 'destructive',
       });
        onTextExtracted('');
@@ -87,14 +111,14 @@ export function PdfUploadForm({ onTextExtracted, onProcessing }: PdfUploadFormPr
   return (
     <div className="space-y-4 p-4 flex flex-col items-center justify-center h-full text-center">
         <FileUp className="h-12 w-12 text-muted-foreground" />
-      <h3 className="text-lg font-medium">Upload Your Resume PDF</h3>
+      <h3 className="text-lg font-medium">Upload Your Resume</h3>
       <p className="text-sm text-muted-foreground">
-        Your resume will be parsed and its text content will be automatically pasted into the resume field.
+        Upload a PDF or Word document. The text will be automatically extracted.
       </p>
       <Input
         id="pdf-upload"
         type="file"
-        accept="application/pdf"
+        accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc,.docx"
         onChange={handleFileChange}
         onClick={handleInputClick}
         disabled={isParsing}
@@ -108,7 +132,7 @@ export function PdfUploadForm({ onTextExtracted, onProcessing }: PdfUploadFormPr
             Parsing...
           </>
         ) : (
-          'Parse PDF'
+          'Parse File'
         )}
       </Button>
     </div>

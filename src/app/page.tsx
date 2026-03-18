@@ -19,7 +19,7 @@ export default function Home() {
   const [jobDescriptionText, setJobDescriptionText] = useState('');
   const [analysis, setAnalysis] = useState<AnalyzeResumeJobMatchOutput | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isParsingPdf, setIsParsingPdf] = useState(false);
+  const [isParsingFile, setIsParsingFile] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('paste-resume');
   const { toast } = useToast();
@@ -64,7 +64,7 @@ export default function Home() {
     setActiveTab('paste-resume');
   };
   
-  const canAnalyze = !isLoading && !isParsingPdf && resumeText.trim().length > 0 && jobDescriptionText.trim().length > 0;
+  const canAnalyze = !isLoading && !isParsingFile && resumeText.trim().length > 0 && jobDescriptionText.trim().length > 0;
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -88,8 +88,8 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="paste-resume" disabled={isParsingPdf}><FileText className="mr-2 h-4 w-4" />Paste Resume</TabsTrigger>
-                <TabsTrigger value="upload-resume" disabled={isParsingPdf}><UploadCloud className="mr-2 h-4 w-4" />Upload PDF</TabsTrigger>
+                <TabsTrigger value="paste-resume" disabled={isParsingFile}><FileText className="mr-2 h-4 w-4" />Paste Resume</TabsTrigger>
+                <TabsTrigger value="upload-resume" disabled={isParsingFile}><UploadCloud className="mr-2 h-4 w-4" />Upload File</TabsTrigger>
               </TabsList>
               <TabsContent value="paste-resume">
                 <Card>
@@ -98,9 +98,9 @@ export default function Home() {
                         id="resume"
                         value={resumeText}
                         onChange={(e) => setResumeText(e.target.value)}
-                        placeholder="Paste the full text of your resume here, or upload a PDF."
+                        placeholder="Paste the full text of your resume here, or upload a file."
                         className="h-72 w-full text-sm font-code bg-input border-0 focus-visible:ring-primary"
-                        disabled={isLoading || isParsingPdf}
+                        disabled={isLoading || isParsingFile}
                       />
                   </CardContent>
                 </Card>
@@ -110,7 +110,7 @@ export default function Home() {
                   <CardContent className="h-[304px] p-1">
                     <PdfUploadForm
                       onTextExtracted={handlePdfTextExtracted}
-                      onProcessing={setIsParsingPdf}
+                      onProcessing={setIsParsingFile}
                     />
                   </CardContent>
                 </Card>
@@ -127,7 +127,7 @@ export default function Home() {
                     onChange={(e) => setJobDescriptionText(e.target.value)}
                     placeholder="Paste the full text of the job description here..."
                     className="h-72 w-full text-sm font-code bg-input border-0 focus-visible:ring-primary"
-                    disabled={isLoading || isParsingPdf}
+                    disabled={isLoading || isParsingFile}
                   />
                 </CardContent>
               </Card>
@@ -146,10 +146,10 @@ export default function Home() {
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
                   Analyzing...
                 </>
-              ) : isParsingPdf ? (
+              ) : isParsingFile ? (
                 <>
                   <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Processing PDF...
+                  Processing File...
                 </>
               ) : (
                 <>
